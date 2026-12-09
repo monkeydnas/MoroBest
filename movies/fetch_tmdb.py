@@ -1,8 +1,14 @@
 import requests
 from pymongo import MongoClient
+import os
+if os.path.exists(".env"):
+    with open(".env") as f:
+        for line in f:
+            if "=" in line and not line.startswith("#"):
+                key, value = line.strip().split("=", 1)
+                os.environ[key] = value
 
-
-API_KEY = "6ccf3b2118d89d09f4e2484083a3f62c"
+API_KEY = os.getenv("TMDB_API_KEY")
 
 client = MongoClient("mongodb://localhost:27017/")
 db = client["MoroBest"]
