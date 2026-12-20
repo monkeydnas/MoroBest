@@ -1,9 +1,12 @@
+import sched
+
 from django.http import JsonResponse
 from bson import ObjectId
 from .db import movies_collection, ratings_collection, interactions_collection, users_collection
 from collections import Counter
 import json
 import hashlib
+from django.views.decorators.csrf import csrf_exempt
 
 def clean(movie):
     movie['_id'] = str(movie['_id'])
@@ -12,13 +15,13 @@ def clean(movie):
 def hash_password(password):
     return hashlib.sha256(password.encode()).hexdigest()
 
-# 1. HOME
+
 def home(request):
     movies = list(movies_collection.find())
     movies = [clean(m) for m in movies]
     return JsonResponse(movies, safe=False)
 
-# 2. DETAIL
+
 def movie_detail(request, movie_id):
     interactions_collection.insert_one({"movie_id": movie_id, "action": "view"})
     movies_collection.update_one({"_id": ObjectId(movie_id)}, {"$inc": {"Views": 1}})
@@ -27,7 +30,7 @@ def movie_detail(request, movie_id):
         return JsonResponse({"error": "not found"}, status=404)
     return JsonResponse(clean(movie))
 
-# 3. RECOMMEND - Automatic 4 pillars
+
 def recommend(request):
     user_id = request.GET.get("user_id", "demo_user")
     liked_ratings = list(ratings_collection.find({"user_id": user_id, "score": {"$gte": 4}}))
@@ -61,7 +64,7 @@ def recommend(request):
             {"$cond": [{"$gte": ["$Views", 50]}, 20, 0]},
         ]}}},
         {"$sort": {"score": -1}},
-        {"$limit": 10}
+        {"$limit": 100}
     ]
     results = list(movies_collection.aggregate(pipeline))
     results = [clean(m) for m in results]
@@ -70,7 +73,7 @@ def recommend(request):
         m["fav_actor_detected"] = fav_actor
     return JsonResponse(results, safe=False)
 
-# 4. RATE
+@csrf_exempt
 def rate(request):
     if request.method == "POST":
         data = json.loads(request.body)
@@ -82,7 +85,7 @@ def rate(request):
         return JsonResponse({"status": "saved"})
     return JsonResponse({"error": "POST only"})
 
-# 5. REGISTER - HERE IT IS 👇
+@csrf_exempt
 def register(request):
     if request.method == "POST":
         data = json.loads(request.body)
@@ -99,7 +102,7 @@ def register(request):
         return JsonResponse({"status": "registered", "username": username})
     return JsonResponse({"error": "POST only"})
 
-# 6. LOGIN - HERE IT IS 👇
+@csrf_exempt
 def login(request):
     if request.method == "POST":
         data = json.loads(request.body)
